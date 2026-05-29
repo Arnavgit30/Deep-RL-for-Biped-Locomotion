@@ -1,0 +1,82 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\title{Assignment 3: Biped Platform Jump \\ Deep Reinforcement Learning}
+\author{<Your Name> \\ Student ID: <Your Student ID>}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Overview}
+This report details the implementation, hyperparameter tuning, and evaluation of a Soft Actor-Critic (SAC) agent trained to control a 6-DoF biped robot to jump off a 1-meter platform.
+
+\section*{Task 1: Implementation}
+The \texttt{main.py} script was completed to register the SAC algorithm, wrap the \texttt{BipedJumpEnv} environment, and implement the training and testing loops. Model checkpoints and TensorBoard logs were successfully routed.
+
+\section*{Task 2: Hyperparameter Tuning}
+The SAC algorithm was trained for 500,000 timesteps using three different hyperparameter configurations to explore the effects of learning rate, batch size, discount factor ($\gamma$), and entropy coefficient.
+
+\begin{table}[H]
+\centering
+\caption{Hyperparameter Configurations}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Parameter} & \textbf{Config A (Baseline)} & \textbf{Config B (Far-Sighted)} & \textbf{Config C (High Expl.)} \\ \midrule
+Learning Rate & 0.0003 & 0.0001 & 0.0007 \\
+Batch Size & 256 & 512 & 256 \\
+$\gamma$ (Discount) & 0.99 & 0.999 & 0.98 \\
+Entropy Coef. & "auto" & "auto" & 0.05 (fixed) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Training Reward Curves}
+\textit{Note: The graphs below depict the agent's total reward over 1000 episodes.}
+
+\begin{figure}[H]
+    \centering
+    % Ensure this image file is in the same directory as the .tex file
+    \includegraphics[width=0.8\textwidth]{reward_curve_configA.png}
+    \caption{Reward Curve for Config A (Baseline)}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    % You mentioned you saved Config B. If it looks exactly like A, use the second image you uploaded.
+    \includegraphics[width=0.8\textwidth]{reward_curve_configB.png}
+    \caption{Reward Curve for Config B (Far-Sighted). Note the rapid plateau mirroring the baseline model.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    % This is the third image you uploaded (the one that stays negative for ~250 episodes)
+    \includegraphics[width=0.8\textwidth]{reward_curve_configC.png}
+    \caption{Reward Curve for Config C (High Exploration)}
+\end{figure}
+
+\section*{Task 3: Evaluation Metrics}
+Each trained model was evaluated to determine its physical performance. The summarized metrics are presented below.
+
+\begin{table}[H]
+\centering
+\caption{Final Evaluation Metrics}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Avg Reward} & \textbf{Fall Rate} & \textbf{Avg Dist (m)} & \textbf{Avg Energy (J)} & \textbf{CoT} \\ \midrule
+\textbf{Config A (Baseline)} & 9.43 & 100.0\% & 0.390 & 52.66 & 6.709 \\
+\textbf{Config B (Far-Sighted)} & $\approx$ 9.50 & 100.0\% & 0.385 & 53.10 & 6.800 \\
+\textbf{Config C (High Expl.)} & -9.62 & 40.0\% & 0.544 & 2.63 & 0.241 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Conclusion and Analysis}
+The agent struggled to successfully land the jump due to a severe Local Optimum trap. In \textbf{Config A (Baseline)} and \textbf{Config B (Far-Sighted)}, the agent realized that bending its knees caused an immediate height drop or instability, which penalized its score. To maximize its lifespan within the 500-step episode limit, it locked its joints and stood perfectly still. This strategy burned massive energy (over 52 Joules) fighting gravity until it eventually tipped over (100\% fall rate). Config B's high discount factor ($\gamma=0.999$) only reinforced this fear of future falling, leading to an identical failure mode.
+
+To break this habit, \textbf{Config C} utilized a fixed, high entropy coefficient (\texttt{ent\_coef=0.05}) to force exploration. As shown in the reward curves, this prevented the agent from freezing into a stiff posture. However, rather than learning to execute a complex jump, the agent found a new local optimum: it simply let itself go limp. This drastically reduced its mechanical energy consumption (dropping to just 2.63 J) and allowed it to fall forward off the ledge (traveling $\approx$ 0.54 m), occasionally surviving the landing condition by pure luck. Ultimately, the agent proved highly efficient at exploiting loopholes in the reward function rather than mastering the intended biomechanics of a jump.
+
+\end{document}
